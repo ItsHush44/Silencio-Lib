@@ -326,10 +326,10 @@ function library:apply_theme(instance, theme, property)
 end
 
 function library:update_theme(theme, col)
-    for _, property in pairs(themes.utility[theme]) do
-        for prop, object in pairs(property) do
-            if object[prop] == themes.preset[theme] then
-                object[prop] = col
+    for propName, objects in pairs(themes.utility[theme]) do
+        for _, obj in ipairs(objects) do
+            if obj and obj[propName] ~= nil then
+                obj[propName] = col
             end
         end
     end
@@ -362,29 +362,34 @@ function library:create(instance, options)
 end
 
 function library:unload_menu()
-    if library["items"] then
-        library["items"]:Destroy()
-        library["items"] = nil
-    end
-    if library["other"] then
-        library["other"]:Destroy()
-        library["other"] = nil
-    end
     for _, connection in ipairs(library.connections) do
         pcall(function()
             connection:Disconnect()
         end)
     end
     table.clear(library.connections)
-    library.cache = nil
-end
 
+    if library["items"] then
+        pcall(function() library["items"]:Destroy() end)
+        library["items"] = nil
+    end
+    if library["other"] then
+        pcall(function() library["other"]:Destroy() end)
+        library["other"] = nil
+    end
+
+    library.cache = nil
+    library.current_open = nil
+    if getgenv and getgenv().SilencioLibrary == library then
+        getgenv().SilencioLibrary = nil
+    end
+end
 -- Window
 function library:window(properties)
     local cfg = {
         suffix = properties.suffix or properties.Suffix or "",
         name = properties.name or properties.Name or "Silencio",
-        game_name = properties.gameInfo or properties.game_info or properties.GameInfo or "Silencio",
+        game_name = properties.gameInfo or properties.game_info or properties.GameInfo or "Silencio for Roblox",
         logo = properties.logo or properties.Logo or "rbxassetid://0", -- Replace with your SLO logo asset id
         size = properties.size or properties.Size or dim2(0, 700, 0, 565),
         selected_tab = nil,
@@ -410,7 +415,21 @@ function library:window(properties)
 
     local ui_parent, precreated = get_ui_parent()
 
-    library["items"] = precreated or library:create("ScreenGui", {
+    -- Re-execution safety: kill old Silencio UI if present
+    for _, child in ipairs(ui_parent:GetChildren()) do
+        if child:IsA("ScreenGui") and (child.Name == "Silencio" or child.Name == "SilencioOther") then
+            pcall(function() child:Destroy() end)
+        end
+    end
+    if getgenv then
+        local old = getgenv().SilencioLibrary
+        if old and type(old) == "table" and old.unload_menu then
+            pcall(function() old:unload_menu() end)
+        end
+        getgenv().SilencioLibrary = nil
+    end
+
+    library["items"] = library:create("ScreenGui", {
         Parent = ui_parent,
         Name = "Silencio",
         Enabled = true,
@@ -418,13 +437,14 @@ function library:window(properties)
         IgnoreGuiInset = true,
         ResetOnSpawn = false,
     })
-    if precreated then
-        library["items"].Name = "Silencio"
-        library["items"].Enabled = true
-        library["items"].ZIndexBehavior = Enum.ZIndexBehavior.Global
-        library["items"].IgnoreGuiInset = true
-        library["items"].ResetOnSpawn = false
-    end
+
+if precreated then
+    library["items"].Name = "Silencio"
+    library["items"].Enabled = true
+    library["items"].ZIndexBehavior = Enum.ZIndexBehavior.Global
+    library["items"].IgnoreGuiInset = true
+    library["items"].ResetOnSpawn = false
+end
 
     library["other"] = library:create("ScreenGui", {
         Parent = ui_parent,
@@ -434,6 +454,10 @@ function library:window(properties)
         IgnoreGuiInset = true,
         ResetOnSpawn = false,
     })
+
+    if getgenv then
+        getgenv().SilencioLibrary = library
+    end
 
     library.cache = library:create("Frame", {
         Parent = library["other"],
@@ -536,6 +560,55 @@ function library:window(properties)
         BackgroundColor3 = rgb(21, 21, 23),
     })
 
+    items["controls"] = library:create("Frame", {
+        Parent = items["main"],
+        Name = "Controls",
+        AnchorPoint = vec2(1, 0),
+        Position = dim2(1, -12, 0, 10),
+        Size = dim2(0, 56, 0, 24),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ZIndex = 20,
+    })
+    library:create("UIListLayout", {
+        Parent = items["controls"],
+        FillDirection = Enum.FillDirection.Horizontal,
+        HorizontalAlignment = Enum.HorizontalAlignment.Right,
+        VerticalAlignment = Enum.VerticalAlignment.Center,
+        Padding = dim(0, 6),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+    })
+
+    items["minimize"] = library:create("TextButton", {
+        Parent = items["controls"],
+        Name = "Minimize",
+        Text = "-",
+        FontFace = fonts.font,
+        TextSize = 20,
+        TextColor3 = rgb(190, 190, 190),
+        BackgroundTransparency = 1,
+        Size = dim2(0, 24, 0, 24),
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+        LayoutOrder = 1,
+        ZIndex = 21,
+    })
+
+    items["close"] = library:create("TextButton", {
+        Parent = items["controls"],
+        Name = "Close",
+        Text = "x",
+        FontFace = fonts.font,
+        TextSize = 16,
+        TextColor3 = rgb(190, 190, 190),
+        BackgroundTransparency = 1,
+        Size = dim2(0, 24, 0, 24),
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+        LayoutOrder = 2,
+        ZIndex = 21,
+    })
+
     items["shadow"] = library:create("ImageLabel", {
         ImageColor3 = rgb(0, 0, 0),
         ScaleType = Enum.ScaleType.Slice,
@@ -627,9 +700,62 @@ function library:window(properties)
     library:draggify(items["main"])
     library:resizify(items["main"])
 
-    function cfg.toggle_menu(bool)
-        library["items"].Enabled = bool
+    local minimized = false
+    local saved_size = items["main"].Size
+
+    local function set_minimized(state)
+        minimized = state
+        if minimized then
+            saved_size = items["main"].Size
+            items["side_frame"].Visible = false
+            items["multi_holder"].Visible = false
+            items["global_fade"].Visible = false
+            items["info"].Visible = false
+            items["shadow"].Visible = false
+            for _, child in ipairs(items["main"]:GetChildren()) do
+                if child.Name == "TabHolder" then
+                    child.Visible = false
+                end
+            end
+            items["main"].Size = dim2(0, saved_size.X.Offset, 0, 46)
+        else
+            items["side_frame"].Visible = true
+            items["multi_holder"].Visible = true
+            items["global_fade"].Visible = true
+            items["info"].Visible = true
+            items["shadow"].Visible = true
+            items["main"].Size = saved_size
+            if cfg.selected_tab and cfg.selected_tab[4] then
+                cfg.selected_tab[4].Visible = true
+            end
+        end
     end
+
+    items["minimize"].MouseButton1Click:Connect(function()
+        set_minimized(not minimized)
+    end)
+
+    function cfg.set_visible(bool)
+        if library["items"] then
+            library["items"].Enabled = bool
+        end
+    end
+
+    function cfg.toggle_menu(bool)
+        if bool == nil then
+            bool = not (library["items"] and library["items"].Enabled)
+        end
+        cfg.set_visible(bool)
+    end
+
+    items["close"].MouseButton1Click:Connect(function()
+        library:unload_menu()
+    end)
+
+    items["minimize"].MouseEnter:Connect(function() library:tween(items["minimize"], {TextColor3 = rgb(255,255,255)}, Enum.EasingStyle.Quad, 0.15) end)
+    items["minimize"].MouseLeave:Connect(function() library:tween(items["minimize"], {TextColor3 = rgb(190,190,190)}, Enum.EasingStyle.Quad, 0.15) end)
+    items["close"].MouseEnter:Connect(function() library:tween(items["close"], {TextColor3 = rgb(255,120,120)}, Enum.EasingStyle.Quad, 0.15) end)
+    items["close"].MouseLeave:Connect(function() library:tween(items["close"], {TextColor3 = rgb(190,190,190)}, Enum.EasingStyle.Quad, 0.15) end)
 
     return setmetatable(cfg, library)
 end
@@ -1972,7 +2098,34 @@ function notifications:create_notification(options)
     end)
 end
 
--- Configs (in-memory, Roblox-friendly)
+-- Configs / Settings
+function library:get_settings_path()
+    return "silencio_settings.json"
+end
+
+function library:save_settings()
+    if not writefile then return end
+    local data = {
+        window_toggle = flags["window_toggle"],
+        menu_visible = library["items"] and library["items"].Enabled or true,
+        last_config = flags["config_name_list"] or flags["config_name_text"] or nil,
+    }
+    pcall(function()
+        writefile(library:get_settings_path(), http_service:JSONEncode(data))
+    end)
+end
+
+function library:load_settings()
+    if not (isfile and readfile and isfile(library:get_settings_path())) then return nil end
+    local ok, decoded = pcall(function()
+        return http_service:JSONDecode(readfile(library:get_settings_path()))
+    end)
+    if ok and type(decoded) == "table" then
+        return decoded
+    end
+    return nil
+end
+
 function library:init_config(window)
     window:seperator({ name = "Settings" })
     local main = window:tab({ name = "Configs", tabs = { "Main" } })
@@ -1995,12 +2148,24 @@ function library:init_config(window)
         if not name or name == "" then return end
         library.configs[name] = library:get_config()
         library:update_config_list()
+        flags["config_name_list"] = name
+        if writefile then
+            pcall(function() writefile("silencio_config_" .. name .. ".json", library.configs[name]) end)
+        end
+        library:save_settings()
         notifications:create_notification({ name = "Configs", info = "Saved config: " .. name })
     end })
     section2:button({ name = "Load", callback = function()
         local name = flags["config_name_list"]
+        if not name or name == "" then return end
+        if not library.configs[name] and isfile and readfile and isfile("silencio_config_" .. name .. ".json") then
+            local ok, data = pcall(function() return readfile("silencio_config_" .. name .. ".json") end)
+            if ok then library.configs[name] = data end
+        end
         if name and library.configs[name] then
             library:load_config(library.configs[name])
+            flags["config_name_list"] = name
+            library:save_settings()
             notifications:create_notification({ name = "Configs", info = "Loaded config: " .. name })
         end
     end })
@@ -2008,22 +2173,63 @@ function library:init_config(window)
         local name = flags["config_name_list"]
         if name and library.configs[name] then
             library.configs[name] = nil
+            if delfile and isfile and isfile("silencio_config_" .. name .. ".json") then
+                pcall(function() delfile("silencio_config_" .. name .. ".json") end)
+            end
             library:update_config_list()
+            if flags["config_name_list"] == name then flags["config_name_list"] = nil end
+            library:save_settings()
             notifications:create_notification({ name = "Configs", info = "Deleted config: " .. name })
         end
     end })
-    section2:colorpicker({ name = "Menu Accent", callback = function(col)
-        library:update_theme("accent", col)
-    end, color = themes.preset.accent })
-    section2:keybind({
+    local saved = library:load_settings() or {}
+
+    local toggle = section2:keybind({
         name = "Window Toggle",
+        flag = "window_toggle",
         callback = function(active)
-            window.toggle_menu(active)
+            if library["items"] then
+                library["items"].Enabled = active
+            end
+            library:save_settings()
         end,
         default = true,
         mode = "Toggle",
         key = Enum.KeyCode.Delete,
     })
+
+    -- Apply saved settings (settings-wise state only)
+    if type(saved.window_toggle) == "table" then
+        toggle.set(saved.window_toggle)
+    end
+    if type(saved.menu_visible) == "boolean" and library["items"] then
+        library["items"].Enabled = saved.menu_visible
+        if toggle.mode == "Toggle" then
+            toggle.set(saved.menu_visible)
+        end
+    end
+
+    -- Auto-load last used config (settings-wise persistence)
+    if type(saved.last_config) == "string" and saved.last_config ~= "" then
+        local name = saved.last_config
+        if not library.configs[name] and isfile and readfile and isfile("silencio_config_" .. name .. ".json") then
+            local ok, data = pcall(function() return readfile("silencio_config_" .. name .. ".json") end)
+            if ok then library.configs[name] = data end
+        end
+        if library.configs[name] then
+            library:load_config(library.configs[name])
+            flags["config_name_list"] = name
+            if config_holder and config_holder.current_element then
+                -- visual refresh handled by list interactions; state is enough
+            end
+        end
+    end
+
+    local old_set = toggle.set
+    toggle.set = function(input)
+        old_set(input)
+        library:save_settings()
+    end
 end
 
 return library
