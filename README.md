@@ -4,7 +4,7 @@
 
 ![Silencio UI Library](https://img.shields.io/badge/Silencio-UI%20Library-78BEFF?style=for-the-badge&logo=lua&logoColor=white)
 
-![Luau](https://img.shields.io/badge/Language-Luau-00004F?style=flat-square&logo=lua&logoColor=white)
+![lua](https://img.shields.io/badge/Language-lua-00004F?style=flat-square&logo=lua&logoColor=white)
 ![Roblox](https://img.shields.io/badge/Platform-Roblox-78BEFF?style=flat-square)
 ![Executor](https://img.shields.io/badge/Executor-Madium-78BEFF?style=flat-square)
 ![Author](https://img.shields.io/badge/Created%20by-Hush-78BEFF?style=flat-square)
@@ -36,7 +36,7 @@
 
 ## ✨ Overview
 
-**Silencio** is a lightweight, executor-first Roblox UI library written in Luau. It is designed for scripts that need a clean, modern HUD without relying on Roblox Studio-only workflows.
+**Silencio** is a lightweight, executor-first Roblox UI library written in lua. It is designed for scripts that need a clean, modern HUD without relying on Roblox Studio-only workflows.
 
 > ℹ️ This README documents **the library itself**. It is not an example script.
 
@@ -71,7 +71,7 @@ The footer shows:
 
 Load the library from GitHub and keep the returned table:
 
-```luau
+```lua
 local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/DasTwixx/Silencio-GUI/refs/heads/main/Silencio.lua"))()
 
 local window = library:window({
@@ -100,7 +100,7 @@ Window
 
 Every returned object shares the library metatable, so you can call library methods directly on windows, pages, columns and sections:
 
-```luau
+```lua
 local window = library:window({ name = "Silencio" })
 
 local page1, page2 = window:tab({
@@ -129,7 +129,7 @@ section:button({
 
 Creates the main ScreenGui and returns a window object.
 
-```luau
+```lua
 local window = library:window({
     name = "Silencio",
     suffix = "Demo",
@@ -152,7 +152,7 @@ local window = library:window({
 
 The window also provides:
 
-```luau
+```lua
 window.toggle_menu(true)  -- show
 window.toggle_menu(false) -- hide
 ```
@@ -165,7 +165,7 @@ window.toggle_menu(false) -- hide
 
 Returns one page object for every name in `tabs`.
 
-```luau
+```lua
 local overview, extras = window:tab({
     name = "Main",
     icon = "rbxassetid://6034767608",
@@ -184,7 +184,7 @@ local overview, extras = window:tab({
 
 Splits a page horizontally.
 
-```luau
+```lua
 local left = overview:column({ size = 0.54 })
 local right = overview:column({ size = 0.46 })
 ```
@@ -197,7 +197,7 @@ local right = overview:column({ size = 0.46 })
 
 Creates a section inside a column.
 
-```luau
+```lua
 local section = left:section({
     name = "Information",
     size = 0.4,
@@ -218,7 +218,7 @@ local section = left:section({
 
 Adds a visual separator.
 
-```luau
+```lua
 section:seperator({ name = "More options" })
 ```
 
@@ -226,7 +226,7 @@ section:seperator({ name = "More options" })
 
 Creates ordered sub-tab content.
 
-```luau
+```lua
 page:sub_tab({ name = "Details", order = 1, size = 0.5 })
 ```
 
@@ -236,7 +236,7 @@ page:sub_tab({ name = "Details", order = 1, size = 0.5 })
 
 ### 🔘 Toggle
 
-```luau
+```lua
 local toggle = section:toggle({
     name = "Demo Toggle",
     info = "Prints its state when changed.",
@@ -262,7 +262,7 @@ local toggle = section:toggle({
 
 ### 🎚️ Slider
 
-```luau
+```lua
 section:slider({
     name = "Walk Speed",
     suffix = " studs/s",
@@ -290,7 +290,7 @@ section:slider({
 
 ### 📝 Label
 
-```luau
+```lua
 section:label({
     name = "Welcome",
     info = "Some helper text.",
@@ -301,7 +301,7 @@ section:label({
 
 ### 🔽 Dropdown
 
-```luau
+```lua
 section:dropdown({
     name = "Mode",
     info = "Pick a mode.",
@@ -325,7 +325,7 @@ section:dropdown({
 
 ### 🔘 Button
 
-```luau
+```lua
 section:button({
     name = "Send Notification",
     callback = function()
@@ -342,7 +342,7 @@ section:button({
 
 ### ✍️ TextBox
 
-```luau
+```lua
 section:textbox({
     name = "Message",
     placeholder = "Type here...",
@@ -358,7 +358,7 @@ section:textbox({
 
 ### ⌨️ Keybind
 
-```luau
+```lua
 section:keybind({
     name = "Demo Keybind",
     key = Enum.KeyCode.P,
@@ -383,7 +383,7 @@ section:keybind({
 
 ### 🎨 Colorpicker
 
-```luau
+```lua
 section:colorpicker({
     name = "Accent Color",
     color = Color3.fromRGB(120, 190, 255),
@@ -397,7 +397,7 @@ section:colorpicker({
 
 ### 📋 List
 
-```luau
+```lua
 local list = section:list({
     options = { "One", "Two", "Three" },
     callback = function(option)
@@ -425,7 +425,7 @@ Most controls return their config table and support a `:set(...)` helper:
 
 Example:
 
-```luau
+```lua
 local toggle = section:toggle({ name = "Example", default = true })
 
 toggle:set(false)
@@ -437,7 +437,7 @@ toggle:set(false)
 
 Add the built-in Settings tab with:
 
-```luau
+```lua
 library:init_config(window)
 ```
 
@@ -466,7 +466,7 @@ silencio_settings.json
 
 Manual helpers:
 
-```luau
+```lua
 local json = library:get_config()
 library:load_config(json)
 
@@ -478,7 +478,7 @@ library:load_settings()
 
 ## 🔔 Notifications
 
-```luau
+```lua
 library.notifications:create_notification({
     name = "Silencio",
     info = "Loaded successfully.",
@@ -498,7 +498,7 @@ library.notifications:create_notification({
 
 Update the accent color at runtime:
 
-```luau
+```lua
 library:update_theme("accent", Color3.fromRGB(120, 190, 255))
 ```
 
@@ -510,7 +510,7 @@ Color3.fromRGB(120, 190, 255)
 
 Lower-level helper:
 
-```luau
+```lua
 library:apply_theme(instance, "accent", "BackgroundColor3")
 ```
 
@@ -526,7 +526,7 @@ Theme groups include:
 
 ## 🧰 Utilities
 
-```luau
+```lua
 library:next_flag()                    -- auto flag name
 library:round(1.234, 2)                -- 1.23
 library:convert("Delete")              -- string to EnumItem
@@ -578,4 +578,4 @@ The UI footer permanently displays:
 
 > Created by **Hush**
 
-<small>Built with Luau for Roblox executors.</small>
+<small>Built with lua for Roblox executors.</small>
