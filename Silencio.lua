@@ -404,7 +404,13 @@ function library:window(properties)
         if ok and parent then return parent end
         if syn and syn.protect_gui then
             local gui = Instance.new("ScreenGui")
-            syn.protect_gui(gui)
+            pcall(function() syn.protect_gui(gui) end)
+            gui.Parent = coregui
+            return coregui, gui
+        end
+        if protect_gui then
+            local gui = Instance.new("ScreenGui")
+            pcall(function() protect_gui(gui) end)
             gui.Parent = coregui
             return coregui, gui
         end
@@ -421,13 +427,17 @@ function library:window(properties)
             pcall(function() child:Destroy() end)
         end
     end
-    if getgenv then
-        local old = getgenv().SilencioLibrary
-        if old and type(old) == "table" and old.unload_menu then
-            pcall(function() old:unload_menu() end)
-        end
-        getgenv().SilencioLibrary = nil
+    local genv = type(getgenv) == "function" and getgenv() or nil
+    local function set_library_global(value)
+        if genv then genv.SilencioLibrary = value end
+        if _G then _G.SilencioLibrary = value end
+        if shared then shared.SilencioLibrary = value end
     end
+    local old_library = (genv and genv.SilencioLibrary) or (_G and _G.SilencioLibrary) or (shared and shared.SilencioLibrary)
+    if old_library and type(old_library) == "table" and old_library.unload_menu then
+        pcall(function() old_library:unload_menu() end)
+    end
+    set_library_global(nil)
 
     library["items"] = library:create("ScreenGui", {
         Parent = ui_parent,
@@ -455,9 +465,7 @@ end
         ResetOnSpawn = false,
     })
 
-    if getgenv then
-        getgenv().SilencioLibrary = library
-    end
+    set_library_global(library)
 
     library.cache = library:create("Frame", {
         Parent = library["other"],
