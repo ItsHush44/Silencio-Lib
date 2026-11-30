@@ -3,51 +3,7 @@
     Small demo of the available functions.
 ]]
 
--- Close an older Silencio instance before loading a fresh one.
-local function cleanup_old_ui()
-	local genv = type(getgenv) == "function" and getgenv() or nil
-	local old = (genv and genv.SilencioLibrary) or _G.SilencioLibrary or (shared and shared.SilencioLibrary)
-	if type(old) == "table" then
-		if old.items then
-			pcall(function() old:unload_menu() end)
-		end
-	end
-	if genv then genv.SilencioLibrary = nil end
-	_G.SilencioLibrary = nil
-	if shared then shared.SilencioLibrary = nil end
-	if genv then genv.SilencioExampleWindow = nil end
-	_G.SilencioExampleWindow = nil
-	if shared then shared.SilencioExampleWindow = nil end
-
-	local function purge(parent)
-		if not parent then return end
-		for _, child in ipairs(parent:GetChildren()) do
-			if child:IsA("ScreenGui") and (child.Name == "Silencio" or child.Name == "SilencioOther") then
-				pcall(function() child:Destroy() end)
-			end
-		end
-	end
-
-	if gethui then
-		pcall(function() purge(gethui()) end)
-	end
-	pcall(function() purge(game:GetService("CoreGui")) end)
-end
-
-pcall(cleanup_old_ui)
-
-loadstring(game:HttpGet("https://raw.githubusercontent.com/DasTwixx/Silencio-GUI/refs/heads/main/Silencio.lua"))()
-
-local library = (type(getgenv) == "function" and getgenv().SilencioLibrary) or _G.SilencioLibrary or (shared and shared.SilencioLibrary) or nil
-if type(library) ~= "table" or type(library.window) ~= "function" then
-	warn("Silencio Example: library could not be loaded. Re-upload the updated Silencio.lua to GitHub.")
-	return
-end
-
-if not library.items or not library.items:IsA("ScreenGui") then
-	warn("Silencio Example: library loaded but no ScreenGui was created.")
-	return
-end
+local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/DasTwixx/Silencio-GUI/refs/heads/main/Silencio.lua"))()
 
 local window = library:window({
 	name = "Silencio",
@@ -55,8 +11,6 @@ local window = library:window({
 	game_name = "Example Script",
 	size = UDim2.fromOffset(570, 430),
 })
-
-if getgenv then getgenv().SilencioExampleWindow = window end
 
 local overview, extras = window:tab({
 	name = "Main",
@@ -148,7 +102,6 @@ misc:button({
 	name = "Unload UI",
 	callback = function()
 		library:unload_menu()
-		if getgenv then getgenv().SilencioExampleWindow = nil end
 	end,
 })
 
